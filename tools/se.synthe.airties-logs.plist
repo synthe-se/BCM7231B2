@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- The box's log collector, kept up by launchd on the machine /etc/log-collector names.
+     `make log-collector` installs it. /usr/bin/python3 is Apple's: the macOS firewall lets signed
+     system software listen. -->
+<plist version="1.0">
+<dict>
+    <key>Label</key><string>se.synthe.airties-logs</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/bin/python3</string>
+        <string>@REPO@/tools/log-collector.py</string>
+    </array>
+    <key>RunAtLoad</key><true/>
+    <key>KeepAlive</key><true/>
+    <key>ThrottleInterval</key><integer>10</integer>
+    <key>StandardErrorPath</key><string>/tmp/se.synthe.airties-logs.err</string>
+</dict>
+</plist>

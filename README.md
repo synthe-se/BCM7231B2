@@ -313,6 +313,15 @@ only ever sees ciphertext). Pieces, mostly started by `/etc/init.d/backup`
   kernel log across a watchdog reset or a panic (not a power cut). `rcS`
   mounts `/sys/fs/pstore`; the backup script files it as
   `system/log/pstore-<time>/` and clears it.
+- **Logs off the box**: with `/etc/log-collector` (one line, the address of a machine of the
+  LAN that stays up), `syslogd` also sends every line there as it is logged (UDP 5514) and
+  `flight-rec` one line a second (TCP 5515: interrupt counts per CPU, the disk's queue, memory,
+  the age of the beats). `tools/log-collector.py` keeps both, a file a day in
+  `~/Library/Logs/airties` (14 days), and when the beats stop, `events.log` says when and what
+  still answers from outside (ping, ports 22 and 3033) every 5 s. The freezes (2026-10-25,
+  11-16, 12-06 twice, all under disk load) left no kernel message and ended in a power cycle:
+  the file on the disk stops a second or two early, pstore is empty. `make log-collector` runs
+  the collector on this Mac, `make log-now` points the running box at it without a reboot.
 - **SMART history**: `disk-health` also appends the counters that move
   before a failure (5, 187, 188, 196 to 199) to
   `system/log/smart-history.log`, one line an hour.

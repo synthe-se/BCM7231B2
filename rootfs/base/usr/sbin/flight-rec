@@ -1,0 +1,61 @@
+#!/bin/sh
+# flight-rec: one line a second to the log collector (tools/log-collector.py, TCP 5515 on the
+# machine /etc/log-collector names), so that the second before a freeze is kept somewhere else
+# than on this box. The freezes of 2026-10-25, 11-16 and 12-06 (twice) came under disk load, left
+# no kernel message, stopped the log on the disk a second or two early and ended in a power cycle,
+# which empties pstore: nothing of the last moments was ever read.
+#
+# Each line: uptime, load, runnable/blocked tasks, the interrupt counts that tell a CPU or a device
+# that stopped (timer per CPU, IPIs, eth0, SATA, USB), the disk's queue, memory, the per-CPU time
+# counters and the age of wdt-pet's beats. Counters, not rates: the collector's reader subtracts.
+# Nothing is written on the box. Started by rcS before the backup disk is checked; without
+# /etc/log-collector it does not run.
+read -r H < /etc/log-collector 2>/dev/null
+[ -n "$H" ] || exit 0
+P=5515
+
+beat() {
+    awk '
+        FILENAME == "/proc/uptime"   { up = $1; next }
+        FILENAME == "/proc/loadavg"  { load = $1; tasks = $4; next }
+        FILENAME == "/proc/interrupts" {
+            if ($NF == "timer") { t0 = $2; t1 = $3 }
+            else if ($NF == "smp_ipi0") ipi0 = $2
+            else if ($NF == "smp_ipi1") ipi1 = $3
+            else if ($NF == "eth0" && $2 > eth) eth = $2
+            else if ($NF ~ /ahci/) sata = $2
+            else if ($NF ~ /usb4/) usb = $2
+            else if ($1 == "ERR:") err = $2
+            next
+        }
+        FILENAME == "/proc/diskstats" { if ($3 == "sda") { rd = $4; wr = $8; infl = $12; ioms = $13 } next }
+        FILENAME == "/proc/meminfo" {
+            if ($1 == "MemFree:") free = $2; else if ($1 == "MemAvailable:") avail = $2
+            else if ($1 == "Dirty:") dirty = $2; else if ($1 == "Writeback:") wb = $2
+            else if ($1 == "SwapFree:") swap = $2
+            next
+        }
+        FILENAME == "/proc/stat" {
+            # user+nice, system, idle, iowait, irq+softirq (in ticks)
+            if ($1 == "cpu0" || $1 == "cpu1") cpu = cpu " " $1 "=" $2 + $3 "/" $4 "/" $5 "/" $6 "/" $7 + $8
+            else if ($1 == "procs_blocked") blocked = $2
+            else if ($1 == "ctxt") ctxt = $2
+            next
+        }
+        { n = FILENAME; sub(/.*\//, "", n); beats = beats " " n "=" int(up - $1) }
+        END {
+            print "up=" up, "load=" load, "tasks=" tasks, "blocked=" blocked, "ctxt=" ctxt,
+                  "timer=" t0 "/" t1, "ipi=" ipi0 "/" ipi1, "eth=" eth, "sata=" sata, "usb=" usb, "err=" err,
+                  "sda=" rd "r/" wr "w/" infl "q/" ioms "ms",
+                  "free=" free, "avail=" avail, "dirty=" dirty, "wb=" wb, "swap=" swap cpu, "beat:" beats
+        }' /proc/uptime /proc/loadavg /proc/interrupts /proc/diskstats /proc/meminfo /proc/stat \
+           /var/run/beat/* 2>/dev/null
+}
+
+# nc ends when the collector goes away. The line is written by the shell itself (echo), not by
+# awk: the SIGPIPE then ends the loop, where awk's death alone left it turning for nothing. Again
+# 10 s later.
+while :; do
+    while :; do l=$(beat); echo "$l"; sleep 1; done | nc -w 5 "$H" "$P" >/dev/null 2>&1
+    sleep 10
+done

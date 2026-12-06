@@ -9,7 +9,7 @@
 #   /kbuild  named Docker volume: extracted source + objects persist here,
 #            so rebuilds are incremental. `make kernel-clean` drops it.
 #
-# Env: KERNEL_VERSION (required, e.g. 7.3.5), DVB (1: DVB-T adapter)
+# Env: KERNEL_VERSION (required, e.g. 7.3.7), DVB (1: DVB-T adapter)
 #
 # The kernel changes are a patch series, kernel/patches/upstream/ (meant for upstream) then
 # kernel/patches/local/ (this board only), applied in order onto the kernel.org tarball. The DTS

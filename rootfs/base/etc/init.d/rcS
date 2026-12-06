@@ -132,6 +132,9 @@ step syslog
 /usr/sbin/supervise klogd -n </dev/null >/dev/null 2>&1 &
 n=0
 while [ ! -S /dev/log ] && [ "$n" -lt 20 ]; do usleep 100000; n=$((n + 1)); done
+# One line a second to the log collector (/etc/log-collector), from before the backup disk is
+# checked: a freeze leaves its last second there
+[ -s /etc/log-collector ] && start-stop-daemon -S -b -x /usr/sbin/flight-rec </dev/null >/dev/null 2>&1
 
 # The link's watch and the backup target, after syslogd (they log through it). Detached from the
 # console: getty's vhangup() on ttyS0 would otherwise kill them once rcS ends (backup waits for

@@ -2,7 +2,14 @@
 # syslogd in the foreground, under supervise: in RAM (logread) until the backup disk is up, then
 # on it, 5 x 2 MB (/etc/init.d/backup sets the flag and stops syslogd, supervise brings it back
 # here). A hang no longer takes the evidence with it.
+# With /etc/log-collector (one line: the address of a machine of the LAN that runs
+# tools/log-collector.py), every line also leaves the box as it is logged (UDP 5514): a freeze
+# stops the file on the disk a second or two early, and the power cycle that ends it empties pstore.
+R=
+read -r H < /etc/log-collector 2>/dev/null && [ -n "$H" ] && R="-R $H:5514 -L"
 if [ -e /var/run/syslog-on-disk ] && mountpoint -q /srv/backup; then
-    exec syslogd -n -O /srv/backup/system/log/messages -s 2048 -b 5
+    # shellcheck disable=SC2086  # $R is options, split on purpose
+    exec syslogd -n $R -O /srv/backup/system/log/messages -s 2048 -b 5
 fi
-exec syslogd -n -C256
+# shellcheck disable=SC2086
+exec syslogd -n $R -C256

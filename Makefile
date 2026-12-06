@@ -7,7 +7,7 @@
 #   make all                           kernel + rootfs UBI image (everything needed to flash)
 #   make kernel KERNEL_VERSION=7.3.1   try another kernel
 
-KERNEL_VERSION   ?= 7.3.5
+KERNEL_VERSION   ?= 7.3.7
 # DVB=1 builds the DVB-T adapter (XPT + 2x MxL101SF, kernel/bcm7231-dvb.c) into the kernel. Off
 # by default: the box serves as a backup target, not a TV tuner.
 DVB              ?= 0
@@ -72,7 +72,7 @@ TOOL_BINS := $(addprefix $(OUT)/,$(TOOLS))
 
 .PHONY: help all builder kernel busybox mtdutils tools maison clapier mosquitto nft cacert rootfs ubi flash-all \
         e2fsprogs openssh smartctl \
-        tftp cfe-help flash-rootfs flash-kernel check-overlay outdated connect \
+        tftp cfe-help flash-rootfs flash-kernel check-overlay outdated connect log-collector log-now \
         clean kernel-clean distclean
 
 .DEFAULT_GOAL := help
@@ -292,6 +292,29 @@ outdated: ## Compare every pinned version with the latest upstream release (netw
 
 connect: ## Open the UART console (picocom, logs to logs/)
 	tools/airties.sh connect
+
+# The box's logs, kept on this machine as they are written (tools/log-collector.py): a freeze ends
+# in a power cycle, which leaves nothing of its last seconds on the box. COLLECTOR is the address
+# the box sends to: this machine's on the LAN.
+COLLECTOR ?= $(shell ipconfig getifaddr "$$(route -n get default 2>/dev/null | awk '/interface:/ {print $$2}')" 2>/dev/null)
+LOG_AGENT := se.synthe.airties-logs
+log-collector: ## Run the log collector on this Mac (launchd agent, ~/Library/Logs/airties)
+	sed 's|@REPO@|$(CURDIR)|' tools/$(LOG_AGENT).plist > ~/Library/LaunchAgents/$(LOG_AGENT).plist
+	-launchctl bootout gui/$$(id -u)/$(LOG_AGENT) 2>/dev/null
+	launchctl bootstrap gui/$$(id -u) ~/Library/LaunchAgents/$(LOG_AGENT).plist
+	@sleep 2; tail -n 1 ~/Library/Logs/airties/events.log
+
+log-now: ## Point the running box at the collector without a reboot (until the next flash-rootfs carries it)
+	@[ -n "$(COLLECTOR)" ] || { echo "COLLECTOR=<this machine's address> is needed"; exit 1; }
+	$(SSH) 'cat > /dev/shm/syslogd-run' < rootfs/base/usr/sbin/syslogd-run
+	$(SSH) 'cat > /dev/shm/flight-rec' < rootfs/base/usr/sbin/flight-rec
+	$(SSH) 'echo $(COLLECTOR) > /etc/log-collector && chmod +x /dev/shm/syslogd-run /dev/shm/flight-rec && \
+	    { grep -q " /usr/sbin/syslogd-run " /proc/mounts || mount --bind /dev/shm/syslogd-run /usr/sbin/syslogd-run; } && \
+	    killall syslogd; \
+	    [ -x /usr/sbin/flight-rec ] && F=/usr/sbin/flight-rec || F=/dev/shm/flight-rec; \
+	    start-stop-daemon -S -b -x $$F </dev/null >/dev/null 2>&1; \
+	    sleep 3; logger -t log-now "logs go to $(COLLECTOR)"'
+	@sleep 2; tail -n 2 ~/Library/Logs/airties/events.log; tail -n 1 ~/Library/Logs/airties/syslog-*.log | tail -n 1
 
 # Cleaning
 clean: ## Remove build artifacts (keeps builder image + kernel volume)
