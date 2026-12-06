@@ -21,13 +21,13 @@ SMARTMONTOOLS_VERSION ?= 7.5
 # Maison role: the Meross plugs' broker (TLS) and its firewall. The image's one OpenSSL:
 # mosquitto's, and the Rust programs' that link it (rust-build.sh)
 MOSQUITTO_VERSION     ?= 2.1.4
-OPENSSL_VERSION       ?= 4.1.0
+OPENSSL_VERSION       ?= 4.1.1
 CJSON_VERSION         ?= 1.7.19
 NFTABLES_VERSION      ?= 1.1.7
 LIBNFTNL_VERSION      ?= 1.3.2
 LIBMNL_VERSION        ?= 1.0.5
 # Mozilla's CA bundle as curl.se extracts it (Maison's backend: the public services' TLS)
-CACERT_DATE           ?= 2026-11-05
+CACERT_DATE           ?= 2026-12-03
 
 BUILDER_IMAGE ?= airties-builder
 KBUILD_VOLUME ?= airties-kbuild
@@ -116,6 +116,8 @@ $(STAMP)/mosquitto-$(MOSQUITTO_VERSION)-$(OPENSSL_VERSION)-$(CJSON_VERSION).vers
 	@mkdir -p $(STAMP); rm -f $(STAMP)/mosquitto-*.version; touch $@
 $(STAMP)/nft-$(NFTABLES_VERSION)-$(LIBNFTNL_VERSION)-$(LIBMNL_VERSION).version:
 	@mkdir -p $(STAMP); rm -f $(STAMP)/nft-*.version; touch $@
+$(STAMP)/cacert-$(CACERT_DATE).version:
+	@mkdir -p $(STAMP); rm -f $(STAMP)/cacert-*.version; touch $@
 
 $(OUT)/busybox: scripts/bb-build.sh $(STAMP)/builder.stamp $(STAMP)/busybox-$(BUSYBOX_VERSION).version
 	$(DOCKER_RUN) env BUSYBOX_VERSION=$(BUSYBOX_VERSION) bash scripts/bb-build.sh
@@ -161,7 +163,7 @@ $(OUT)/nft: scripts/nft-build.sh scripts/lib.sh $(STAMP)/builder.stamp $(STAMP)/
 
 nft: $(OUT)/nft ## Build the static nft $(NFTABLES_VERSION) (the IPv6 guard, the Maison role's broker firewall)
 
-$(OUT)/cacert.pem: scripts/cacert-fetch.sh $(STAMP)/builder.stamp
+$(OUT)/cacert.pem: scripts/cacert-fetch.sh $(STAMP)/builder.stamp $(STAMP)/cacert-$(CACERT_DATE).version
 	$(DOCKER_RUN) env CACERT_DATE=$(CACERT_DATE) bash scripts/cacert-fetch.sh
 
 cacert: $(OUT)/cacert.pem ## Fetch the CA bundle of $(CACERT_DATE) (curl.se, its SHA-256 checked)
@@ -288,6 +290,9 @@ outdated: ## Compare every pinned version with the latest upstream release (netw
 	@KERNEL_VERSION=$(KERNEL_VERSION) BUSYBOX_VERSION=$(BUSYBOX_VERSION) MTDUTILS_VERSION=$(MTDUTILS_VERSION) \
 	 E2FSPROGS_VERSION=$(E2FSPROGS_VERSION) \
 	 OPENSSH_VERSION=$(OPENSSH_VERSION) ZLIB_VERSION=$(ZLIB_VERSION) SMARTMONTOOLS_VERSION=$(SMARTMONTOOLS_VERSION) \
+	 MOSQUITTO_VERSION=$(MOSQUITTO_VERSION) OPENSSL_VERSION=$(OPENSSL_VERSION) CJSON_VERSION=$(CJSON_VERSION) \
+	 NFTABLES_VERSION=$(NFTABLES_VERSION) LIBNFTNL_VERSION=$(LIBNFTNL_VERSION) LIBMNL_VERSION=$(LIBMNL_VERSION) \
+	 CACERT_DATE=$(CACERT_DATE) \
 	 bash scripts/outdated.sh
 
 connect: ## Open the UART console (picocom, logs to logs/)

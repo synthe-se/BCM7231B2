@@ -4,7 +4,8 @@
 # Exit 0 when everything is current, 1 when an update exists, 2 when a source could not be asked.
 #
 # Env (set by the Makefile): KERNEL_VERSION BUSYBOX_VERSION MTDUTILS_VERSION E2FSPROGS_VERSION
-# OPENSSH_VERSION ZLIB_VERSION SMARTMONTOOLS_VERSION
+# OPENSSH_VERSION ZLIB_VERSION SMARTMONTOOLS_VERSION MOSQUITTO_VERSION OPENSSL_VERSION CJSON_VERSION
+# NFTABLES_VERSION LIBNFTNL_VERSION LIBMNL_VERSION CACERT_DATE
 set -u
 cd "$(dirname "$0")/.." || exit 2
 
@@ -18,6 +19,8 @@ github() {
     tag=${tag#"$2"}
     echo "${tag//_/.}"
 }
+# netfilter <project>: the highest version its download page lists
+netfilter() { index "https://www.netfilter.org/projects/$1/downloads.html" "$1-([0-9]+\\.[0-9]+\\.[0-9]+)\\.tar"; }
 
 series="${KERNEL_VERSION%.*}"
 tc=$(sed -nE 's/.*mips32el--musl--stable-([0-9.]+-[0-9]+)\.tar\.xz.*/\1/p' docker/Dockerfile.builder | head -1)
@@ -25,13 +28,17 @@ nightly=$(sed -nE 's/.*--default-toolchain (nightly-[0-9-]+).*/\1/p' docker/Dock
 
 # The components, in table order; latest <name> asks upstream for each
 NAMES=(linux-series linux-stable busybox openssh zlib mtd-utils e2fsprogs
-    smartmontools toolchain)
+    smartmontools mosquitto openssl cjson nftables libnftnl libmnl cacert toolchain)
 pinned() {
     case "$1" in
         linux-*) echo "$KERNEL_VERSION" ;;           busybox) echo "$BUSYBOX_VERSION" ;;
         openssh) echo "$OPENSSH_VERSION" ;;          zlib) echo "$ZLIB_VERSION" ;;
         mtd-utils) echo "$MTDUTILS_VERSION" ;;       e2fsprogs) echo "$E2FSPROGS_VERSION" ;;
         smartmontools) echo "$SMARTMONTOOLS_VERSION" ;; toolchain) echo "$tc" ;;
+        mosquitto) echo "$MOSQUITTO_VERSION" ;;      openssl) echo "$OPENSSL_VERSION" ;;
+        cjson) echo "$CJSON_VERSION" ;;              nftables) echo "$NFTABLES_VERSION" ;;
+        libnftnl) echo "$LIBNFTNL_VERSION" ;;        libmnl) echo "$LIBMNL_VERSION" ;;
+        cacert) echo "$CACERT_DATE" ;;
     esac
 }
 latest() {
@@ -46,6 +53,11 @@ latest() {
         mtd-utils)    index https://infraroot.at/pub/mtd/ 'mtd-utils-([0-9]+\.[0-9]+\.[0-9]+)\.tar\.bz2' ;;
         e2fsprogs)    index https://mirrors.edge.kernel.org/pub/linux/kernel/people/tytso/e2fsprogs/ 'v([0-9]+\.[0-9]+\.[0-9]+)/' ;;
         smartmontools) github smartmontools/smartmontools RELEASE_ ;;
+        mosquitto)    index https://mosquitto.org/files/source/ 'mosquitto-([0-9]+\.[0-9]+\.[0-9]+)\.tar\.gz' ;;
+        openssl)      github openssl/openssl openssl- ;;
+        cjson)        github DaveGamble/cJSON v ;;
+        nftables|libnftnl|libmnl) netfilter "$1" ;;
+        cacert)       index https://curl.se/docs/caextract.html 'cacert-([0-9]{4}-[0-9]{2}-[0-9]{2})\.pem' ;;
         toolchain)    index https://toolchains.bootlin.com/downloads/releases/toolchains/mips32el/tarballs/ \
                           'mips32el--musl--stable-([0-9.]+-[0-9]+)\.tar\.xz' ;;
     esac
@@ -53,7 +65,8 @@ latest() {
 label() {
     case "$1" in
         linux-series) echo "linux ($series series)" ;; linux-stable) echo "linux (latest stable)" ;;
-        toolchain) echo "bootlin toolchain" ;;          *) echo "$1" ;;
+        toolchain) echo "bootlin toolchain" ;;          cacert) echo "CA bundle (curl.se)" ;;
+        *) echo "$1" ;;
     esac
 }
 
