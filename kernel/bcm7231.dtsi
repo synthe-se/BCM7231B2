@@ -180,14 +180,17 @@
 		};
 
 		/*
-		 * Watchdog: bcm7038-wdt at 0x104066a8
-		 * Same address as BCM7362 (matching UPG register layout).
-		 * CFE enables a ~10s hardware watchdog; without this driver,
-		 * Linux cannot pet/disable it and the box reboots.
+		 * Watchdog: bcm7038-wdt at 0x104067e8, in the timer block at 0x4067c0 that follows
+		 * upg_irq0 at 0x406780: the UPG layout of the 7346 and 7425, as for every other UPG
+		 * node here. It was declared at 0x4066a8 (the 7362 layout) until 2026-12-07: nothing
+		 * answers there, every write of the driver was latched by the GISB arbiter as an
+		 * error ("GISB: ... at 0x104066ac [W ]") and the watchdog was never armed. Found by
+		 * stopping wdt-pet on a healthy box: 150 s later it was still up. CFE leaves the
+		 * watchdog off.
 		 */
-		watchdog: watchdog@4066a8 {
+		watchdog: watchdog@4067e8 {
 			compatible = "brcm,bcm7038-wdt";
-			reg = <0x4066a8 0x14>;
+			reg = <0x4067e8 0x14>;
 			clocks = <&upg_clk>;
 			status = "disabled";
 		};
