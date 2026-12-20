@@ -5,9 +5,9 @@
 #
 #   make help                          list targets
 #   make all                           kernel + rootfs UBI image (everything needed to flash)
-#   make kernel KERNEL_VERSION=7.3.1   try another kernel
+#   make kernel KERNEL_VERSION=7.4.1   try another kernel
 
-KERNEL_VERSION   ?= 7.3.7
+KERNEL_VERSION   ?= 7.4
 # DVB=1 builds the DVB-T adapter (XPT + 2x MxL101SF, kernel/bcm7231-dvb.c) into the kernel. Off
 # by default: the box serves as a backup target, not a TV tuner.
 DVB              ?= 0

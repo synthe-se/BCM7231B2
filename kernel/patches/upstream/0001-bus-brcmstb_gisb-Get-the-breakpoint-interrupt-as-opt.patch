@@ -20,7 +20,7 @@ Fixes: fb8a0b80c4bb ("bus: brcmstb_gisb: Add support for breakpoint interrupts")
  1 file changed, 1 insertion(+), 1 deletion(-)
 
 diff --git a/drivers/bus/brcmstb_gisb.c b/drivers/bus/brcmstb_gisb.c
-index 91ef99c..e0135e0 100644
+index 113a09e..ff70e04 100644
 --- a/drivers/bus/brcmstb_gisb.c
 +++ b/drivers/bus/brcmstb_gisb.c
 @@ -420,7 +420,7 @@ static int __init brcmstb_gisb_arb_probe(struct platform_device *pdev)
@@ -30,5 +30,5 @@ index 91ef99c..e0135e0 100644
 -	bp_irq = platform_get_irq(pdev, 2);
 +	bp_irq = platform_get_irq_optional(pdev, 2);
  
- 	gdev = devm_kzalloc(&pdev->dev, sizeof(*gdev), GFP_KERNEL);
+ 	gdev = devm_kzalloc_obj(&pdev->dev, *gdev);
  	if (!gdev)

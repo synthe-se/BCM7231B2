@@ -22,7 +22,8 @@ github() {
 # netfilter <project>: the highest version its download page lists
 netfilter() { index "https://www.netfilter.org/projects/$1/downloads.html" "$1-([0-9]+\\.[0-9]+\\.[0-9]+)\\.tar"; }
 
-series="${KERNEL_VERSION%.*}"
+# 7.4 and 7.4.1 are both of the 7.4 series
+series=$(echo "$KERNEL_VERSION" | cut -d. -f1,2)
 tc=$(sed -nE 's/.*mips32el--musl--stable-([0-9.]+-[0-9]+)\.tar\.xz.*/\1/p' docker/Dockerfile.builder | head -1)
 nightly=$(sed -nE 's/.*--default-toolchain (nightly-[0-9-]+).*/\1/p' docker/Dockerfile.builder)
 
@@ -44,7 +45,7 @@ pinned() {
 latest() {
     case "$1" in
         linux-series) index "https://cdn.kernel.org/pub/linux/kernel/v${KERNEL_VERSION%%.*}.x/" \
-                          "linux-(${series//./\\.}\\.[0-9]+)\\.tar\\.xz" ;;
+                          "linux-(${series//./\\.}(\\.[0-9]+)?)\\.tar\\.xz" ;;
         linux-stable) get https://www.kernel.org/releases.json | tr -d '\n ' \
                           | sed -nE 's/.*"latest_stable":\{"version":"([^"]+)".*/\1/p' ;;
         busybox)      index https://busybox.net/downloads/ 'busybox-([0-9]+\.[0-9]+\.[0-9]+)\.tar\.bz2' ;;

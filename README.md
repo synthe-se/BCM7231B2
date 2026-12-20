@@ -13,7 +13,7 @@ No distribution: the kernel, BusyBox and a handful of static daemons, built from
 
 | Component | Version |
 |-----------|---------|
-| Kernel | Linux 7.3.x mainline, flashed as self-decompressing `vmlinuz` (ZBOOT; the raw vmlinux outgrew the 7 MB mtd4 when a WiFi stack was in) |
+| Kernel | Linux 7.4.x mainline, flashed as self-decompressing `vmlinuz` (ZBOOT; the raw vmlinux outgrew the 7 MB mtd4 when a WiFi stack was in) |
 | Init, shell, tools | BusyBox 1.38.x (static, ash; `init` supervises sshd, crond and ntpd) |
 | SSH | OpenSSH 10.x, built without OpenSSL (Ed25519 keys only; ChaCha20-Poly1305, post-quantum mlkem/sntrup KEX), seccomp pre-auth sandbox. Port 22: root, key only. Port 2222: the chrooted SFTP-only backup accounts |
 | Disk tools | e2fsprogs 1.47.x (`mke2fs`, `e2fsck`, `tune2fs`), smartmontools 7.x (`smartctl`) |
@@ -69,7 +69,7 @@ make e2fsprogs smartctl                  # backup target pieces
 make tools                               # DVB userland (dvbzap, tunerd; DVB=1 kernel), not in the image
 make maison                              # maison-backend from $(MAISON_DIR) -> build_output/
 
-make kernel KERNEL_VERSION=7.3.1    # build another kernel version
+make kernel KERNEL_VERSION=7.4.1    # build another kernel version
 make kernel DVB=1                   # with the DVB-T adapter driver
 make kernel-clean                   # drop persistent kernel trees
 ```

@@ -13,12 +13,12 @@ driver of its own and the XPT as a demux driver, both in drivers/media.
  2 files changed, 9 insertions(+)
 
 diff --git a/drivers/misc/Kconfig b/drivers/misc/Kconfig
-index 7364931..a6cf475 100644
+index c40e89c..51db5d2 100644
 --- a/drivers/misc/Kconfig
 +++ b/drivers/misc/Kconfig
-@@ -568,6 +568,14 @@ config MCHP_LAN966X_PCI
- 	    - lan966x-miim (MDIO_MSCC_MIIM)
- 	    - lan966x-switch (LAN966X_SWITCH)
+@@ -583,6 +583,14 @@ config TC9564_PCI
+ 	  quirk causes the ranges property in the endpoint's devicetree
+ 	  node to be updated dynamically.
  
 +config DVB_BCM7231
 +	tristate "AirTies AIR 7310T DVB-T (BCM7231 XPT + 2x MxL101SF)"
@@ -32,11 +32,11 @@ index 7364931..a6cf475 100644
  source "drivers/misc/eeprom/Kconfig"
  source "drivers/misc/cb710/Kconfig"
 diff --git a/drivers/misc/Makefile b/drivers/misc/Makefile
-index e8d8d5d..daeb643 100644
+index 7cc3d61..bd546fe 100644
 --- a/drivers/misc/Makefile
 +++ b/drivers/misc/Makefile
-@@ -71,3 +71,4 @@ obj-y				+= keba/
- obj-y				+= amd-sbi/
+@@ -72,3 +72,4 @@ obj-y				+= amd-sbi/
  obj-$(CONFIG_MISC_RP1)		+= rp1/
  obj-$(CONFIG_INTEL_SSEI)	+= issei/
+ obj-$(CONFIG_TC9564_PCI)	+= tc9564-pci.o
 +obj-$(CONFIG_DVB_BCM7231)	+= bcm7231-dvb.o
