@@ -65,7 +65,7 @@ make kernel         # -> build_output/vmlinuz        (incremental)
 make rootfs         # -> new_rootfs/                 (rootfs/ tree + binaries)
 make ubi            # -> rootfs.ubifs, rootfs.ubi    (UBIFS rootfs; whole-mtd5 UBI image for CFE)
 make busybox openssh mtdutils           # individual pieces
-make e2fsprogs smartctl                  # backup target pieces
+make e2fsprogs smartctl vykar-server     # backup target pieces
 make tools                               # DVB userland (dvbzap, tunerd; DVB=1 kernel), not in the image
 make maison                              # maison-backend from $(MAISON_DIR) -> build_output/
 
@@ -79,7 +79,7 @@ make kernel-clean                   # drop persistent kernel trees
 `rootfs/base/` holds the image's own files as they land on the box: init
 scripts (`etc/init.d/rcS`, `rcK`), `inittab`, the link's watch
 (`link-watch`), the watchdog's petter (`wdt-pet`), the status banner, the NTP hooks, the DHCP script. `rootfs/backup/`
-is added with the backup role (`etc/init.d/backup`, `usr/sbin/disk-health`).
+is added with the backup role (`etc/init.d/backup`, `usr/sbin/disk-health`, `vykar-server-run`, `vykar-window`).
 `scripts/mkrootfs.sh` copies both, then adds what depends on the build:
 binaries, BusyBox links, accounts, `sshd_config`, keys, firmware version.
 
@@ -101,6 +101,9 @@ Personal files under `device/` (all gitignored, `.example` templates committed):
   image. It is for the UART console: SSH takes keys only
 - `device/vykar/<host>.pub`: one public key per server backing up to the box;
   each gets the account `vykar-<host>` (see [Backup target](#backup-target)).
+  With it `device/vykar/<host>.token`: the server's token on its repository
+- `device/vykar-window.pub`: the key of the machine that applies the retention;
+  all it can do is open a maintenance window (`vykar-window`).
   No key, no backup role: the image stays a plain STB.
 
 ### SSH access
@@ -283,7 +286,20 @@ only ever sees ciphertext). Pieces, mostly started by `/etc/init.d/backup`
 - **Disk**: ext4 labelled `backup`, mounted on `/srv/backup` (`e2fsck -p`
   first; exit code 4 or more leaves it unmounted for a human). `rcK`
   unmounts it before a reboot.
-- **Accounts**: `vykar-<host>` per `device/vykar/<host>.pub`, locked in
+- **Repositories, append-only**: one `vykar-server --append-only` per host
+  (`/usr/sbin/vykar-server-run`, kept up by `init`), on 8585 and up in the hosts'
+  alphabetical order (`/etc/vykar/servers`), as the user `vykar-store`, which alone
+  owns `/srv/backup/store/<host>`. A server adds snapshots; it cannot remove nor
+  overwrite any. Measured over WiFi: ~9 MB/s in, 10 MB of memory. Its log:
+  `/srv/backup/system/log/vykar-server.log`.
+- **Retention**: applied by another machine (mailing-infra's
+  `vykar-target-retention`, on the Mac Studio), through
+  `ssh -L <port>:127.0.0.1:<port + 100> root@<box> <host>`: its key's forced
+  command, `/usr/sbin/vykar-window`, serves that one repository without
+  `--append-only`, on the loopback, with a one-time token, until the connection
+  ends. It refuses while a backup runs. The state is in RAM: a reboot closes it.
+- **Accounts**: `vykar-<host>` per `device/vykar/<host>.pub`, for the reports
+  only (free space, `/disk-health`; nothing writable), locked in
   `/srv/backup/vykar-<host>` by OpenSSH (`ChrootDirectory`, `ForceCommand
   internal-sftp -d /repo`, no shell, no forwarding), keys in
   `/etc/ssh/vykar_authorized_keys/<account>` (`restrict`).
@@ -336,7 +352,7 @@ only ever sees ciphertext). Pieces, mostly started by `/etc/init.d/backup`
 ### Setting it up
 
 ```bash
-make e2fsprogs smartctl all
+make e2fsprogs smartctl vykar-server all
 make flash-all
 # once, on the box: format the disk (destroys it)
 ssh root@<box> 'mke2fs -t ext4 -L backup -m 0 -T largefile /dev/sda && reboot'
@@ -347,8 +363,9 @@ tailscale set --advertise-routes=<box LAN address>/32
 tailscale set --accept-routes
 ```
 
-The servers then use `sftp://vykar-<host>@<box LAN address>:2222/repo`, with
-the box's `/etc/ssh/ssh_host_ed25519_key.pub` in their `known_hosts`.
+The servers then use `http://<box LAN address>:<port>` with their token, and
+read the reports at `sftp://vykar-<host>@<box LAN address>:2222/`, with the
+box's `/etc/ssh/ssh_host_ed25519_key.pub` in their `known_hosts`.
 
 ### Under sustained load
 

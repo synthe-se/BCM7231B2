@@ -18,6 +18,9 @@ E2FSPROGS_VERSION     ?= 1.47.4
 OPENSSH_VERSION       ?= 10.6p2
 ZLIB_VERSION          ?= 1.4
 SMARTMONTOOLS_VERSION ?= 7.5
+# The append-only repository server: no older than the servers' vykar (mailing-infra, role vykar)
+VYKAR_VERSION         ?= v0.31.0
+VYKAR_SHA256          ?= 9f0961fe2f46b820c23cffe4022e8cc1c2409557929b0bc85aa690fb5a89d49e
 # Maison role: the Meross plugs' broker (TLS) and its firewall. The image's one OpenSSL:
 # mosquitto's, and the Rust programs' that link it (rust-build.sh)
 MOSQUITTO_VERSION     ?= 2.1.4
@@ -71,7 +74,7 @@ TOOLS     := dvbzap tunerd
 TOOL_BINS := $(addprefix $(OUT)/,$(TOOLS))
 
 .PHONY: help all builder kernel busybox mtdutils tools maison clapier mosquitto nft cacert rootfs ubi flash-all \
-        e2fsprogs openssh smartctl \
+        e2fsprogs openssh smartctl vykar-server \
         tftp cfe-help flash-rootfs flash-kernel check-overlay outdated connect log-collector log-now \
         clean kernel-clean distclean
 
@@ -150,6 +153,14 @@ $(OUT)/smartctl: scripts/smartmontools-build.sh $(STAMP)/builder.stamp $(STAMP)/
 	$(DOCKER_RUN) env SMARTMONTOOLS_VERSION=$(SMARTMONTOOLS_VERSION) bash scripts/smartmontools-build.sh
 
 smartctl: $(OUT)/smartctl ## Build static smartctl $(SMARTMONTOOLS_VERSION)
+
+$(STAMP)/vykar-$(VYKAR_VERSION).version:
+	@mkdir -p $(STAMP); rm -f $(STAMP)/vykar-*.version; touch $@
+
+$(OUT)/vykar-server: scripts/vykar-build.sh scripts/rust-build.sh $(STAMP)/builder.stamp $(STAMP)/vykar-$(VYKAR_VERSION).version
+	$(DOCKER_RUN_RUST) env VYKAR_VERSION=$(VYKAR_VERSION) VYKAR_SHA256=$(VYKAR_SHA256) bash scripts/vykar-build.sh
+
+vykar-server: $(OUT)/vykar-server ## Build the static vykar-server $(VYKAR_VERSION) (append-only repositories)
 
 $(OUT)/mosquitto: scripts/mosquitto-build.sh scripts/lib.sh $(STAMP)/builder.stamp $(STAMP)/mosquitto-$(MOSQUITTO_VERSION)-$(OPENSSL_VERSION)-$(CJSON_VERSION).version
 	$(DOCKER_RUN) env MOSQUITTO_VERSION=$(MOSQUITTO_VERSION) OPENSSL_VERSION=$(OPENSSL_VERSION) \
@@ -292,7 +303,7 @@ outdated: ## Compare every pinned version with the latest upstream release (netw
 	 OPENSSH_VERSION=$(OPENSSH_VERSION) ZLIB_VERSION=$(ZLIB_VERSION) SMARTMONTOOLS_VERSION=$(SMARTMONTOOLS_VERSION) \
 	 MOSQUITTO_VERSION=$(MOSQUITTO_VERSION) OPENSSL_VERSION=$(OPENSSL_VERSION) CJSON_VERSION=$(CJSON_VERSION) \
 	 NFTABLES_VERSION=$(NFTABLES_VERSION) LIBNFTNL_VERSION=$(LIBNFTNL_VERSION) LIBMNL_VERSION=$(LIBMNL_VERSION) \
-	 CACERT_DATE=$(CACERT_DATE) \
+	 CACERT_DATE=$(CACERT_DATE) VYKAR_VERSION=$(VYKAR_VERSION) \
 	 bash scripts/outdated.sh
 
 connect: ## Open the UART console (picocom, logs to logs/)

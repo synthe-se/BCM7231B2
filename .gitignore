@@ -21,6 +21,8 @@ device/wpa_supplicant.conf
 device/kird.conf
 # backup target: the servers' public keys (one backup account each)
 device/vykar/
+# and the key that may open a maintenance window on their repositories
+device/vykar-window.pub
 
 # CFE environment dump: contains device HDCP keys and serial number
 /defaultenv.txt

@@ -97,6 +97,26 @@ if ls "$BASEDIR"/device/vykar/*.pub >/dev/null 2>&1; then
         info "  account vykar-$h"
     done
     echo "$BACKUP_HOSTS" > "$NEWROOT/etc/ssh/backup_hosts"
+    # The repositories, append-only: one vykar-server per host, on 8585 and up in the hosts' order
+    # (alphabetical), with the token of device/vykar/<host>.token
+    install_bin "$OUTDIR/vykar-server" usr/sbin/vykar-server || err "vykar-server not built (run: make vykar-server)"
+    mkdir -p "$NEWROOT/etc/vykar"
+    port=8585
+    for h in $BACKUP_HOSTS; do
+        [ -s "$BASEDIR/device/vykar/$h.token" ] || err "device/vykar/$h.token missing (vykar_server_token of $h)"
+        (umask 077; cat "$BASEDIR/device/vykar/$h.token" > "$NEWROOT/etc/vykar/$h.token")
+        echo "$h $port" >> "$NEWROOT/etc/vykar/servers"
+        echo "::respawn:/usr/sbin/vykar-server-run $h $port" >> "$NEWROOT/etc/inittab"
+        info "  repository of $h: port $port"
+        port=$((port + 1))
+    done
+    # The machine that applies the retention: a key that can only open a maintenance window
+    if [ -s "$BASEDIR/device/vykar-window.pub" ]; then
+        echo "restrict,port-forwarding,command=\"/usr/sbin/vykar-window\" $(cat "$BASEDIR/device/vykar-window.pub")" \
+            >> "$NEWROOT/root/.ssh/authorized_keys"
+    else
+        warn "  no device/vykar-window.pub: nothing will ever be pruned"
+    fi
     # Port 2222: its own sshd, opened once the disk and the chroots are up
     echo "::respawn:/usr/sbin/sshd-backup-run" >> "$NEWROOT/etc/inittab"
 fi
@@ -211,6 +231,9 @@ chmod 640 "$NEWROOT/etc/shadow"
 # out too), a shell that is never run
 if [ -n "$BACKUP_HOSTS" ]; then
     echo "vykar:x:600:" >> "$NEWROOT/etc/group"
+    echo "vykar-store:x:610:" >> "$NEWROOT/etc/group"
+    echo "vykar-store:x:610:610:vykar repositories:/var/empty:/bin/false" >> "$NEWROOT/etc/passwd"
+    echo "vykar-store:!:0:0:99999:7:::" >> "$NEWROOT/etc/shadow"
     uid=601
     for h in $BACKUP_HOSTS; do
         echo "vykar-$h:x:$uid:600:vykar backups of $h:/srv/backup/vykar-$h:/bin/false" >> "$NEWROOT/etc/passwd"

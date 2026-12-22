@@ -29,7 +29,7 @@ nightly=$(sed -nE 's/.*--default-toolchain (nightly-[0-9-]+).*/\1/p' docker/Dock
 
 # The components, in table order; latest <name> asks upstream for each
 NAMES=(linux-series linux-stable busybox openssh zlib mtd-utils e2fsprogs
-    smartmontools mosquitto openssl cjson nftables libnftnl libmnl cacert toolchain)
+    smartmontools vykar mosquitto openssl cjson nftables libnftnl libmnl cacert toolchain)
 pinned() {
     case "$1" in
         linux-*) echo "$KERNEL_VERSION" ;;           busybox) echo "$BUSYBOX_VERSION" ;;
@@ -39,7 +39,7 @@ pinned() {
         mosquitto) echo "$MOSQUITTO_VERSION" ;;      openssl) echo "$OPENSSL_VERSION" ;;
         cjson) echo "$CJSON_VERSION" ;;              nftables) echo "$NFTABLES_VERSION" ;;
         libnftnl) echo "$LIBNFTNL_VERSION" ;;        libmnl) echo "$LIBMNL_VERSION" ;;
-        cacert) echo "$CACERT_DATE" ;;
+        cacert) echo "$CACERT_DATE" ;;               vykar) echo "${VYKAR_VERSION#v}" ;;
     esac
 }
 latest() {
@@ -54,6 +54,7 @@ latest() {
         mtd-utils)    index https://infraroot.at/pub/mtd/ 'mtd-utils-([0-9]+\.[0-9]+\.[0-9]+)\.tar\.bz2' ;;
         e2fsprogs)    index https://mirrors.edge.kernel.org/pub/linux/kernel/people/tytso/e2fsprogs/ 'v([0-9]+\.[0-9]+\.[0-9]+)/' ;;
         smartmontools) github smartmontools/smartmontools RELEASE_ ;;
+        vykar)        github borgbase/vykar v ;;
         mosquitto)    index https://mosquitto.org/files/source/ 'mosquitto-([0-9]+\.[0-9]+\.[0-9]+)\.tar\.gz' ;;
         openssl)      github openssl/openssl openssl- ;;
         cjson)        github DaveGamble/cJSON v ;;

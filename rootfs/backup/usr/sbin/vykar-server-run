@@ -1,0 +1,21 @@
+#!/bin/sh
+# vykar-server for one backup host, as the user vykar-store, kept up by init (inittab respawn,
+# one line per host): vykar-server-run <host> <port>. Append-only: a server can add to its
+# repository, never remove nor overwrite, even with its token. While /usr/sbin/vykar-window holds a
+# maintenance window (a token of its own in /var/run, RAM), the same repository is served without
+# --append-only, on the loopback only.
+H=$1 PORT=$2
+R=/srv/backup/store/$H W=/var/run/vykar-window-$H
+while [ ! -e /var/run/backup-ready ]; do sleep 2; done
+[ -s "/etc/vykar/$H.token" ] && [ -d "$R" ] || { sleep 60; exit 0; }
+if [ -s "$W" ]; then
+    read -r VYKAR_TOKEN < "$W"; set -- -l "127.0.0.1:$((PORT + 100))"
+else
+    read -r VYKAR_TOKEN < "/etc/vykar/$H.token"; set -- -l "0.0.0.0:$PORT" --append-only
+fi
+export VYKAR_TOKEN
+# Before sshd in the OOM killer's order, after Maison's services
+echo 300 > /proc/self/oom_score_adj
+echo $$ > "/var/run/vykar-server-$H.pid"
+exec setpriv --nnp chpst -u vykar-store:vykar-store /usr/sbin/vykar-server -d "$R" \
+    --network-threads 2 --io-threads 2 "$@" > /dev/null 2>> /srv/backup/system/log/vykar-server.log

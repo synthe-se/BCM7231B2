@@ -1,0 +1,30 @@
+#!/bin/sh
+# Maintenance window on one repository, for the machine that applies the retention. The forced
+# command of its key (device/vykar-window.pub, root's authorized_keys):
+#   ssh -L <local port>:127.0.0.1:<port + 100> root@<box> <host>
+# prints "ready <one-time token>" and holds the window until its stdin closes, then the
+# append-only server comes back. The window lives in RAM: a reboot closes it.
+H=$SSH_ORIGINAL_COMMAND
+PORT=$(awk -v h="$H" '$1 == h {print $2}' /etc/vykar/servers)
+[ -n "$H" ] && [ -n "$PORT" ] || { echo "unknown host"; exit 2; }
+W=/var/run/vykar-window-$H R=/srv/backup/store/$H L=/var/run/vykar-window-$H.lock
+mkdir "$L" 2>/dev/null || { echo "busy: a window is open"; exit 3; }
+trap 'rmdir "$L"' EXIT
+# A backup is running: its session or lock is young
+if [ -n "$(find "$R/sessions" "$R/locks" -type f -mmin -60 2>/dev/null | head -1)" ]; then
+    echo "busy: a backup is running"; exit 3
+fi
+restart() { kill "$(cat "/var/run/vykar-server-$H.pid")" 2>/dev/null; }
+close() { rm -f "$W"; restart; rmdir "$L"; logger -t vykar-window "$H: closed"; }
+trap close EXIT
+trap 'exit 1' HUP INT TERM PIPE
+(umask 077; head -c 32 /dev/urandom | sha256sum | cut -d' ' -f1 > "$W")
+restart
+n=0
+until wget -q -O /dev/null "http://127.0.0.1:$((PORT + 100))/health" 2>/dev/null; do
+    n=$((n + 1)); [ "$n" -lt 30 ] || { echo "the server did not come up"; exit 1; }
+    sleep 1
+done
+logger -t vykar-window "$H: open"
+echo "ready $(cat "$W")"
+cat > /dev/null

@@ -47,13 +47,27 @@ fi
 # Chroots: every component root-owned and not group/world-writable. The top 0711: crossed, never
 # listed (the Maison role's users see neither the servers' names nor their reports)
 chown root:root "$D"; chmod 711 "$D"
+# The repositories live out of the chroots since 2026-12-22, owned by vykar-store: the servers
+# reach them through vykar-server only (append-only), their SFTP accounts read the reports and
+# can write nothing. A repository still in its chroot moves once (a rename).
 read -r hosts < /etc/ssh/backup_hosts   # one line, space-separated (mkrootfs.sh)
+mkdir -p "$D/store"; chown root:root "$D/store"; chmod 711 "$D/store"
 for h in $hosts; do
-    mkdir -p "$D/vykar-$h/repo"
+    mkdir -p "$D/vykar-$h"
     chown root:root "$D/vykar-$h"; chmod 755 "$D/vykar-$h"
-    chown "vykar-$h:vykar" "$D/vykar-$h/repo"; chmod 700 "$D/vykar-$h/repo"
+    if [ ! -e "$D/store/$h" ]; then
+        if [ -f "$D/vykar-$h/repo/config" ]; then
+            chown -R vykar-store:vykar-store "$D/vykar-$h/repo" && mv "$D/vykar-$h/repo" "$D/store/$h" \
+                && logger -t backup "$h: repository moved to store/$h"
+        else
+            mkdir "$D/store/$h"
+        fi
+        chown vykar-store:vykar-store "$D/store/$h"; chmod 700 "$D/store/$h"
+    fi
+    mkdir -p "$D/vykar-$h/repo"   # the accounts' start directory (sshd: -d /repo), empty
+    chown root:root "$D/vykar-$h/repo"; chmod 755 "$D/vykar-$h/repo"
 done
-touch /var/run/backup-ready   # sshd-backup-run opens port 2222
+touch /var/run/backup-ready   # sshd-backup-run opens port 2222, vykar-server-run its ports
 
 # The Maison role's photos (its wall frame's): a file system of their own, a fixed-size ext4 image
 # on this disk, mounted on /srv/maison without devices, setuid nor exec. The service maison can
