@@ -263,6 +263,10 @@ status of each and what is left to check before sending any (none is sent):
 - **bcmgenet**: no EEE register access on GENET v1/v2 (a fatal GISB bus error
   at link-up); the PHY polled on v2 (local: no link interrupt reached the MAC)
 - **BMIPS**: ZBOOT (self-decompressing `vmlinuz`); the AIR 7310T board
+- **RDC**: CFE's splash screen leaves the display running, and its RDC plays lists of register
+  writes from RAM around 88 MB at every field. The vendor kernel kept that RAM for the video
+  (`bmem`); here it is ordinary memory, so whatever a page there held was written to the SoC's
+  registers. The board's quirk stops the RDC before the first page is used (local)
 - **brcmstb_gisb**, **libahci**: two spurious boot messages
 - the KIR and DVB drivers hooked into the build (local)
 
@@ -322,6 +326,9 @@ only ever sees ciphertext). Pieces, mostly started by `/etc/init.d/backup`
   11-16, 12-06 twice, all under disk load) left no kernel message and ended in a power cycle:
   the file on the disk stops a second or two early, pstore is empty. `make log-collector` runs
   the collector on this Mac, `make log-now` points the running box at it without a reboot.
+  Found on 2026-12-22: the RDC (see [Kernel notes](#kernel-notes)). Any read that filled the page
+  cache ended there within seconds, a plain `cat` included; the lockups in `e2fsck` at boot have
+  the same signature.
 - **SMART history**: `disk-health` also appends the counters that move
   before a failure (5, 187, 188, 196 to 199) to
   `system/log/smart-history.log`, one line an hour.

@@ -1,0 +1,67 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: =?UTF-8?q?L=C3=A9onard?= <leonard@synthe.se>
+Date: Tue, 22 Dec 2026 17:35:00 +0100
+Subject: [PATCH 105/105] MIPS: BMIPS: Stop the RDC the AIR 7310T's CFE leaves running
+
+CFE shows a splash screen and hands over with the display pipeline
+live: the RDC (register DMA controller, at 0x10602000 on the BCM7231)
+keeps four descriptors enabled, whose lists of register writes sit in
+RAM at 0x058020e0, 0x05802240, 0x058033a0 and 0x05803860. The vendor
+kernel kept that RAM out of Linux (bmem, 224 MB at 32 MB); this one
+does not, so the lists are played from whatever the pages hold: zeroes
+do nothing, disk data read into the page cache is written to arbitrary
+registers at every field. The box then stops within seconds, with at
+most an RCU stall on CPU 0 and once "GISB: panic at 0x0 [W timeout],
+core: rdc_0".
+
+Clear the configuration of every descriptor from the board's quirk,
+before the first page is handed out.
+---
+ arch/mips/bmips/setup.c | 26 ++++++++++++++++++++++++++
+ 1 file changed, 26 insertions(+)
+
+diff --git a/arch/mips/bmips/setup.c b/arch/mips/bmips/setup.c
+index 2572fd4..40ac2d9 100644
+--- a/arch/mips/bmips/setup.c
++++ b/arch/mips/bmips/setup.c
+@@ -34,6 +34,11 @@
+ #define REG_BCM6328_OTP		((void __iomem *)CKSEG1ADDR(0x1000062c))
+ #define BCM6328_TP1_DISABLED	BIT(9)
+ 
++#define REG_BCM7231_RDC_DESC_CONFIG(n)	\
++	((void __iomem *)CKSEG1ADDR(0x10602204 + (n) * 0x10))
++#define BCM7231_RDC_DESCS		32
++#define BCM7231_RDC_DESC_ACTIVE		GENMASK(26, 25)
++
+ /*
+  * CBR addr doesn't change and we can cache it.
+  * For broken SoC/Bootloader CBR addr might also be provided via DT
+@@ -126,7 +131,28 @@ static void bcm6368_quirks(void)
+ 	bcm63xx_fixup_cpu1();
+ }
+ 
++/*
++ * CFE shows a splash screen and leaves the display running: at every field the
++ * RDC (register DMA controller) plays lists of register writes it reads from
++ * RAM, around 88 MB here, which nothing reserves. Once the kernel has given
++ * those pages to someone else, their content is written to the SoC's registers
++ * fifty times a second. Take the lists away from it before any page is used.
++ */
++static void airties_air7310t_quirks(void)
++{
++	unsigned int i, stopped = 0;
++
++	for (i = 0; i < BCM7231_RDC_DESCS; i++) {
++		if (__raw_readl(REG_BCM7231_RDC_DESC_CONFIG(i)) &
++		    BCM7231_RDC_DESC_ACTIVE)
++			stopped++;
++		__raw_writel(0, REG_BCM7231_RDC_DESC_CONFIG(i));
++	}
++	pr_info("RDC: %u display lists left running by CFE, stopped\n", stopped);
++}
++
+ static const struct bmips_quirk bmips_quirk_list[] = {
++	{ "airties,air7310t",		&airties_air7310t_quirks	},
+ 	{ "brcm,bcm3368",		&bcm6358_quirks			},
+ 	{ "brcm,bcm3384-viper",		&bcm3384_viper_quirks		},
+ 	{ "brcm,bcm33843-viper",	&bcm3384_viper_quirks		},

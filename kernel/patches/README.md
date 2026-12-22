@@ -35,6 +35,7 @@ same way.
 | 0102 MIPS: BMIPS: AIR 7310T board | (local) | goes up with the DTS and its bindings |
 | 0103 Input: BCM7231 KIR | (local) | upstream wants an rc-core driver |
 | 0104 misc: AIR 7310T DVB-T | (local) | upstream wants drivers/media drivers |
+| 0105 MIPS: BMIPS: stop the RDC CFE leaves running | (local) | board quirk; a display driver would own this |
 
 ## Before sending
 
